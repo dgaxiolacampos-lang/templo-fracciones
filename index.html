@@ -1,0 +1,263 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { motion } from "framer-motion";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+
+/*
+Fix applied:
+- Removed lucide-react dependency entirely (build was failing fetching icon modules).
+- Replaced package icons with emoji/SVG-free fallbacks.
+- Added simple in-file test harness for core game logic.
+- Fixed progress bar so final room shows meaningful progress.
+- Added timer cleanup to avoid state update after unmount.
+*/
+
+const rooms = [
+{
+ id:1,
+ icon:"🔐",
+ title:"Sala 1: Puerta de las Equivalencias",
+ question:"¿Qué fracción es equivalente a 1/2?",
+ options:["2/4","2/3","3/5"],
+ correct:"2/4",
+ reward:"Llave Dorada"
+},
+{
+ id:2,
+ icon:"🗺️",
+ title:"Sala 2: Laberinto Visual",
+ question:"¿Qué fracción equivale a 3/6?",
+ options:["1/2","2/5","3/4"],
+ correct:"1/2",
+ reward:"Mapa Secreto"
+},
+{
+ id:3,
+ icon:"🗝️",
+ title:"Sala 3: Cámara de Simplificación",
+ question:"Simplifica 8/12",
+ options:["4/6","2/3","3/4"],
+ correct:"2/3",
+ reward:"Segunda Llave"
+},
+{
+ id:4,
+ icon:"🏆",
+ title:"Tesoro Final",
+ question:"¿Cuál es equivalente a 4/8?",
+ options:["1/2","4/6","3/8"],
+ correct:"1/2",
+ reward:"¡Escapaste del templo!"
+}
+];
+
+/* simple test cases */
+function evaluateAnswer(roomIndex, answer){
+ return rooms[roomIndex].correct===answer;
+}
+
+function runTests(){
+ const tests=[
+   evaluateAnswer(0,"2/4")===true,
+   evaluateAnswer(1,"2/5")===false,
+   evaluateAnswer(2,"2/3")===true,
+   rooms.length===4
+ ];
+ return tests.every(Boolean);
+}
+
+export default function EscapeRoomFracciones(){
+const [started,setStarted]=useState(false);
+const [room,setRoom]=useState(0);
+const [score,setScore]=useState(0);
+const [feedback,setFeedback]=useState("");
+const [finished,setFinished]=useState(false);
+const [testsPassed,setTestsPassed]=useState(true);
+const progress=useMemo(
+ ()=>((room+1)/rooms.length)*100,
+ [room]
+);
+
+useEffect(()=>{
+ setTestsPassed(runTests());
+},[]);
+
+useEffect(()=>{
+ let timer;
+ if(feedback.includes("¡Correcto!")){
+   timer=setTimeout(()=>{
+      if(room===rooms.length-1){
+        setFinished(true);
+      }else{
+        setRoom(r=>r+1);
+        setFeedback("");
+      }
+   },1200);
+ }
+ return ()=>clearTimeout(timer);
+},[feedback,room]);
+
+function answer(option){
+ if(evaluateAnswer(room,option)){
+   setScore(s=>s+100);
+   setFeedback("¡Correcto! Ganaste "+rooms[room].reward);
+ }else{
+   setFeedback("Código incorrecto… intenta otra vez");
+ }
+}
+
+function resetGame(){
+ setStarted(false);
+ setRoom(0);
+ setScore(0);
+ setFinished(false);
+ setFeedback("");
+}
+
+if(!testsPassed){
+ return (
+ <div className="p-10 text-center text-xl">
+ Error interno en pruebas del juego.
+ </div>
+ )
+}
+
+if(!started){
+ return(
+ <div className="min-h-screen bg-amber-50 p-8 flex items-center justify-center">
+ <motion.div initial={{opacity:0,y:30}} animate={{opacity:1,y:0}}>
+ <Card className="max-w-3xl rounded-3xl shadow-2xl">
+ <CardContent className="p-10 text-center space-y-6">
+ <h1 className="text-5xl font-bold">🏛️ El Templo de las Fracciones Perdidas</h1>
+ <p className="text-lg">
+ Encuentra llaves, abre candados y escapa resolviendo fracciones equivalentes.
+ </p>
+
+ <div className="grid md:grid-cols-3 gap-4">
+ <div className="p-4 rounded-2xl border">🔐 4 Salas</div>
+ <div className="p-4 rounded-2xl border">⭐ Puntos</div>
+ <div className="p-4 rounded-2xl border">🧩 Acertijos</div>
+ </div>
+
+ <Button
+ onClick={()=>setStarted(true)}
+ className="text-lg px-8 py-6 rounded-2xl"
+ >
+ Comenzar aventura
+ </Button>
+ </CardContent>
+ </Card>
+ </motion.div>
+ </div>
+ )
+}
+
+if(finished){
+ return(
+ <div className="min-h-screen bg-yellow-50 flex items-center justify-center p-8">
+ <Card className="max-w-2xl rounded-3xl shadow-xl">
+ <CardContent className="p-10 text-center space-y-6">
+ <motion.div
+ animate={{scale:[1,1.08,1]}}
+ transition={{repeat:Infinity,duration:2}}
+ >
+ <h1 className="text-5xl font-bold">🏆 ¡Escapaste del templo!</h1>
+ </motion.div>
+ <p className="text-2xl">Puntaje final: {score}</p>
+ <p>Insignias: Guardián • Explorador • Maestro</p>
+ <Button onClick={resetGame} className="rounded-2xl px-8 py-6">
+ Jugar de nuevo
+ </Button>
+ </CardContent>
+ </Card>
+ </div>
+ )
+}
+
+const current=rooms[room];
+
+return(
+<div className="min-h-screen bg-stone-100 p-6">
+<div className="max-w-4xl mx-auto space-y-6">
+
+<div className="grid md:grid-cols-3 gap-4">
+<Card className="rounded-2xl">
+<CardContent className="p-4">⭐ Puntos: {score}</CardContent>
+</Card>
+
+<Card className="rounded-2xl">
+<CardContent className="p-4">
+🗝️ Sala {room+1} de {rooms.length}
+</CardContent>
+</Card>
+
+<Card className="rounded-2xl">
+<CardContent className="p-4">⏳ Escape activo</CardContent>
+</Card>
+</div>
+
+<Card className="rounded-3xl shadow-xl">
+<CardContent className="p-8 space-y-8">
+
+<div className="space-y-3">
+<h2 className="text-3xl font-bold">{current.title}</h2>
+<Progress value={progress} />
+</div>
+
+<div className="text-center py-8 space-y-4">
+<div className="text-6xl">{current.icon}</div>
+<p className="text-2xl font-semibold">{current.question}</p>
+</div>
+
+<div className="grid md:grid-cols-3 gap-4">
+{current.options.map((op)=>(
+<Button
+key={op}
+onClick={()=>answer(op)}
+variant="outline"
+className="rounded-2xl p-8 text-xl h-auto"
+>
+{op}
+</Button>
+))}
+</div>
+
+{feedback && (
+<motion.div
+initial={{opacity:0}}
+animate={{opacity:1}}
+className="text-center text-xl border rounded-2xl p-4"
+>
+{feedback.includes("Correcto") ? "✅ " : "❌ "}
+{feedback}
+</motion.div>
+)}
+
+<div className="grid md:grid-cols-3 gap-4">
+<Card className="rounded-2xl">
+<CardContent className="p-4">
+💡 Pista: compara cantidades iguales.
+</CardContent>
+</Card>
+
+<Card className="rounded-2xl">
+<CardContent className="p-4">
+🎁 Recompensa: {current.reward}
+</CardContent>
+</Card>
+
+<Card className="rounded-2xl">
+<CardContent className="p-4">
+🎯 Meta: escapar del templo.
+</CardContent>
+</Card>
+</div>
+
+</CardContent>
+</Card>
+
+</div>
+</div>
+)
+}
